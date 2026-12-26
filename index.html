@@ -404,11 +404,20 @@
 
         <!-- NDA Toggle & Action Buttons -->
         <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <label id="nda-checkbox-label" class="inline-flex items-center gap-2 cursor-pointer select-none">
-            <input type="checkbox" id="entry-apply-nda" checked class="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 border-slate-300" />
-            <span class="text-xs font-medium text-slate-700">Apply Night Duty Allowance (NDA)</span>
-            <span class="text-[11px] text-slate-400">(+25% 20:00–23:00, +33⅓% 23:00–06:00)</span>
-          </label>
+          <div class="flex flex-wrap items-center gap-3">
+            <label id="nda-checkbox-label" class="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input type="checkbox" id="entry-apply-nda" checked class="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 border-slate-300" />
+              <span class="text-xs font-medium text-slate-700">Apply Night Duty Allowance (NDA)</span>
+              <span class="text-[11px] text-slate-400">(+25% 20:00–23:00, +33⅓% 23:00–06:00)</span>
+            </label>
+
+            <!-- One-Click Bank Holiday Toggle Button -->
+            <button type="button" id="toggle-bank-holiday-btn"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 transition cursor-pointer select-none">
+              <span id="toggle-bh-icon">★</span>
+              <span id="toggle-bh-text">Bank Holiday</span>
+            </button>
+          </div>
 
           <div class="flex flex-col sm:flex-row items-center gap-2.5">
             <button type="button" id="cancel-edit-btn"
@@ -1064,6 +1073,25 @@
         ? 'font-semibold text-rose-600'
         : 'font-semibold text-indigo-600';
 
+      // Sync one-click Bank Holiday toggle button state
+      const bhBtn = document.getElementById('toggle-bank-holiday-btn');
+      const bhIcon = document.getElementById('toggle-bh-icon');
+      const bhText = document.getElementById('toggle-bh-text');
+      if (bhBtn && bhIcon && bhText) {
+        const isBhActive = calc.dayCat === 'bank_holiday';
+        if (isBhActive) {
+          bhBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-rose-500 bg-rose-600 text-white shadow-sm hover:bg-rose-700 transition cursor-pointer select-none';
+          bhIcon.textContent = '✓';
+          const bhRateHourly = formatGBP(Number(appState.rates.hourlySundayBank) || 0);
+          const bhRateStandby = formatGBP(Number(appState.rates.standbyBank) || 0);
+          bhText.textContent = `Bank Holiday Applied (${bhRateHourly}/hr • ${bhRateStandby} Standby)`;
+        } else {
+          bhBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 transition cursor-pointer select-none';
+          bhIcon.textContent = '★';
+          bhText.textContent = 'Bank Holiday';
+        }
+      }
+
       document.getElementById('preview-hours').textContent = typeVal === 'standby'
         ? 'Standby Day'
         : `${calc.hours.toFixed(2)} hrs`;
@@ -1462,6 +1490,25 @@
       ['entry-date', 'entry-day-override', 'entry-type', 'entry-start', 'entry-end', 'entry-apply-nda'].forEach(id => {
         document.getElementById(id).addEventListener('input', updateFormLivePreview);
         document.getElementById(id).addEventListener('change', updateFormLivePreview);
+      });
+
+      // One-Click Bank Holiday Toggle Button
+      document.getElementById('toggle-bank-holiday-btn').addEventListener('click', () => {
+        const dayOverrideEl = document.getElementById('entry-day-override');
+        const dateVal = document.getElementById('entry-date').value;
+        const currentCat = resolveDayCategory(dateVal, dayOverrideEl.value);
+
+        if (dayOverrideEl.value === 'bank_holiday') {
+          dayOverrideEl.value = 'auto';
+        } else if (currentCat === 'bank_holiday' && dayOverrideEl.value === 'auto') {
+          // Date is an auto-detected NI bank holiday; allow manual override back to normal day rate
+          const [y, m, d] = (dateVal || '2026-01-01').split('-').map(Number);
+          const dow = new Date(y, m - 1, d).getDay();
+          dayOverrideEl.value = dow === 0 ? 'sunday' : dow === 6 ? 'saturday' : 'weekday';
+        } else {
+          dayOverrideEl.value = 'bank_holiday';
+        }
+        updateFormLivePreview();
       });
 
       // Submit Shift / Entry Form
