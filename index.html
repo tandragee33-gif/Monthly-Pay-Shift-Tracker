@@ -559,22 +559,22 @@
     function formatMonthHeading(ym) {
       const [year, month] = ym.split('-').map(Number);
       const date = new Date(year, month - 1, 1);
-      return date.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    function isBankHoliday(dateStr) {
+      if (!dateStr) return false;
+      const list = Array.isArray(appState.bankHolidays) ? appState.bankHolidays : DEFAULT_NI_BANK_HOLIDAYS;
+      return list.some(h => h.date === dateStr);
     }
 
-    function formatShortDate(dateStr) {
+    function getBankHolidayName(dateStr) {
       if (!dateStr) return '';
-      const [y, m, d] = dateStr.split('-').map(Number);
-      const date = new Date(y, m - 1, d);
-      return date.toLocaleDateString('en-GB', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short'
-      });
+      const list = Array.isArray(appState.bankHolidays) ? appState.bankHolidays : DEFAULT_NI_BANK_HOLIDAYS;
+      const match = list.find(h => h.date === dateStr);
+      return match ? match.name : '';
     }
 
     function getAutoDayCategory(dateStr) {
       if (!dateStr) return 'weekday';
+      if (isBankHoliday(dateStr)) return 'bank_holiday';
       const [y, m, d] = dateStr.split('-').map(Number);
       const dayOfWeek = new Date(y, m - 1, d).getDay();
       if (dayOfWeek === 0) return 'sunday';
@@ -1024,9 +1024,13 @@
 
           const hasWork = entry.type !== 'standby';
           const timeText = hasWork ? `${entry.startTime || '—'} – ${entry.endTime || '—'}` : 'On-Call Day';
-          const dayTag = entry.dayOverride && entry.dayOverride !== 'auto'
-            ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-slate-100 text-slate-600">${res.dayLabel}</span>`
-            : '';
+          const bankHolidayName = res.dayCat === 'bank_holiday' ? getBankHolidayName(entry.date) : '';
+          let dayTag = '';
+          if (res.dayCat === 'bank_holiday') {
+            dayTag = `<span class="ml-1.5 px-2 py-0.5 text-[10px] font-semibold rounded-full bg-rose-100 text-rose-700 border border-rose-200" title="${bankHolidayName || 'Bank / Public / Privilege Holiday'}">• Bank Holiday</span>`;
+          } else if (entry.dayOverride && entry.dayOverride !== 'auto') {
+            dayTag = `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-slate-100 text-slate-600">${res.dayLabel}</span>`;
+          }
           const noteLine = entry.notes
             ? `<div class="text-[11px] text-slate-400 mt-0.5 truncate max-w-[200px]" title="${entry.notes}">${entry.notes}</div>`
             : '';
