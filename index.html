@@ -1104,11 +1104,11 @@
       }
 
       // Default entry date inside active window when not editing
+      // Default entry date to today's local date when not editing
       const editingId = document.getElementById('editing-entry-id').value;
       const entryDateInput = document.getElementById('entry-date');
-      if (!editingId && (!entryDateInput.value || entryDateInput.value < startDate || entryDateInput.value > endDate)) {
-        const todayStr = toIsoDate(new Date());
-        entryDateInput.value = (todayStr >= startDate && todayStr <= endDate) ? todayStr : `${selectedMonth}-01`;
+      if (!editingId && !entryDateInput.value) {
+        entryDateInput.value = toIsoDate(new Date());
       }
 
       const monthEntries = getEntriesForPayPeriod(selectedMonth);
@@ -1242,6 +1242,7 @@
 
     function resetEntryForm() {
       document.getElementById('editing-entry-id').value = '';
+      document.getElementById('entry-date').value = toIsoDate(new Date());
       document.getElementById('entry-day-override').value = 'auto';
       document.getElementById('form-heading').textContent = 'Add Shift or Standby';
       document.getElementById('submit-btn-text').textContent = 'Add Entry';
@@ -1252,7 +1253,7 @@
     }
 
     function quickAddStandby(dayOverride, label) {
-      const dateStr = document.getElementById('entry-date').value || `${selectedMonth}-01`;
+      const dateStr = document.getElementById('entry-date').value || toIsoDate(new Date());
       appState.entries.push({
         id: 'qa_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
         date: dateStr,
@@ -1316,7 +1317,7 @@
       document.getElementById('qa-weekend-btn').addEventListener('click', () => quickAddStandby('saturday', 'Weekend Standby'));
       document.getElementById('qa-bh-btn').addEventListener('click', () => quickAddStandby('bank_holiday', 'Bank Holiday Standby'));
       document.getElementById('qa-week-btn').addEventListener('click', () => {
-        const baseDateStr = document.getElementById('entry-date').value || `${selectedMonth}-01`;
+        const baseDateStr = document.getElementById('entry-date').value || toIsoDate(new Date());
         const [y, m, d] = baseDateStr.split('-').map(Number);
         const startDate = new Date(y, m - 1, d);
         for (let i = 0; i < 7; i++) {
@@ -1638,6 +1639,7 @@
       loadState();
       populateSettingsInputs();
       initEventListeners();
+      document.getElementById('entry-date').value = toIsoDate(new Date());
       renderDashboard();
     });
   </script>
