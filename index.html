@@ -418,13 +418,12 @@
           <div class="flex flex-col sm:flex-row gap-2">
             <button type="button" id="apply-ft-from-selected-btn"
               class="flex-1 px-3 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition">
-              Apply from <span id="settings-ft-month-label">Selected Month</span> Onwards
-            </button>
-            <button type="button" id="apply-ft-all-btn"
-              class="flex-1 px-3 py-2 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">
-              Apply to All Months
+              This Month &amp; Future (<span id="settings-ft-month-label">Selected Month</span>+)
             </button>
           </div>
+          <p class="text-[11px] text-slate-500">
+            Applies only to <span id="settings-ft-note-month" class="font-semibold text-slate-700">the selected month</span> and future months. All past months stay protected and unchanged.
+          </p>
         </section>
 
         <!-- 2. NICS Timecard Cut-Off & Deductions -->
@@ -1001,6 +1000,8 @@
       const ftWage = getFtWageForMonth(selectedMonth);
       document.getElementById('setting-ft-wage').value = ftWage.toFixed(2);
       document.getElementById('settings-ft-month-label').textContent = formatMonthHeading(selectedMonth);
+      const ftNoteMonth = document.getElementById('settings-ft-note-month');
+      if (ftNoteMonth) ftNoteMonth.textContent = formatMonthHeading(selectedMonth);
       document.getElementById('cutoff-override-month-label').textContent = formatMonthHeading(selectedMonth);
 
       document.getElementById('rate-hourly-weekday').value = appState.rates.hourlyWeekday;
@@ -1428,38 +1429,38 @@
           document.getElementById('submit-btn-text').textContent = 'Update Entry';
           document.getElementById('cancel-edit-btn').classList.remove('hidden');
           updateFormVisibilityAndPreview();
-          document.getElementById('entry-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-
-        if (deleteBtn) {
-          const id = deleteBtn.dataset.deleteId;
-          const ok = await showConfirm('Delete Entry?', 'Remove this entry from your pay period?');
-          if (ok) {
-            appState.entries = appState.entries.filter(item => item.id !== id);
-            if (document.getElementById('editing-entry-id').value === id) resetEntryForm();
-            saveState();
-            renderDashboard();
-            showToast('Entry deleted', 'info');
-          }
-        }
-      });
-
-      // Settings: Full-Time Wage
-      const updateFtWage = (allMonths) => {
+      // Settings: Full-Time Wage (This Month & Future only — past months protected)
+      const applyFtFromSelected = () => {
         const val = Math.max(0, Number(document.getElementById('setting-ft-wage').value) || 0);
+        // Preserve the previous default wage for any past months that do not already have an explicit override
+        const prevDefault = Number(appState.defaultFtWage) || 0;
+        const [selY, selM] = selectedMonth.split('-').map(Number);
+
+        // Lock in explicit overrides for all past months that have entries or exist before selectedMonth
+        const pastMonths = new Set();
+        appState.entries.forEach(entry => {
+          if (entry.date) {
+            const ym = entry.date.slice(0, 7);
+            if (ym < selectedMonth) pastMonths.add(ym);
+          }
+        });
+        pastMonths.forEach(ym => {
+          if (!Object.prototype.hasOwnProperty.call(appState.monthlyFtOverrides, ym)) {
+            appState.monthlyFtOverrides[ym] = prevDefault;
+          }
+        });
+
+        // Remove any overrides on or after selectedMonth so the new wage applies to selectedMonth & future
+        Object.keys(appState.monthlyFtOverrides).forEach(ym => {
+          if (ym >= selectedMonth) delete appState.monthlyFtOverrides[ym];
+        });
+
         appState.defaultFtWage = val;
-        if (allMonths) {
-          appState.monthlyFtOverrides = {};
-        } else {
-          Object.keys(appState.monthlyFtOverrides).forEach(ym => {
-            if (ym >= selectedMonth) delete appState.monthlyFtOverrides[ym];
-          });
-        }
         saveState();
-        showToast(`Full-time wage updated to ${formatGBP(val)}`);
+        renderDashboard();
+        showToast(`Full-time wage set to ${formatGBP(val)} for ${formatMonthHeading(selectedMonth)} & future`);
       };
-      document.getElementById('apply-ft-from-selected-btn').addEventListener('click', () => updateFtWage(false));
-      document.getElementById('apply-ft-all-btn').addEventListener('click', () => updateFtWage(true));
+      document.getElementById('apply-ft-from-selected-btn').addEventListener('click', applyFtFromSelected);
 
       // Settings: Rates
       const rateBindings = [
